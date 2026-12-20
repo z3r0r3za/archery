@@ -135,8 +135,8 @@ grub-mkconfig -o /boot/grub/grub.cfg
 pacman -S --noconfirm networkmanager pipewire pipewire-pulse pipewire-alsa sudo fastfetch \
   thunar terminator mousepad firefox zram-generator xorg-server xorg-xinit mesa xsel \
   pacman-contrib i3-wm i3status conky lightdm lightdm-slick-greeter dmenu rofi git \
-  network-manager-applet picom nitrogen numlockx dunst guake gedit flameshot wget \
-  unzip unarchiver p7zip xorg-xclock feh filezilla adw-gtk-theme conky-manager2 \
+  network-manager-applet picom numlockx dunst guake gedit flameshot wget \
+  unzip unarchiver 7zip xorg-xclock feh filezilla adw-gtk-theme conky-manager2 \
   thunar-archive-plugin thunar-shares-plugin xorg-xrandr thunar-media-tags-plugin
 ```
 
@@ -159,9 +159,10 @@ pacman -S open-vm-tools
 ```
 
 ## For Nvidia
+These drivers need a GTX 16 / RTX card or newer. Older cards need a legacy driver from the AUR.
 Ignore nvidia if you need something else or installing in a VM, which uses `mesa`.
 ```shell
-pacman -S nvidia nvidia-utils nvidia-settings
+pacman -S nvidia-open-dkms nvidia-utils nvidia-settings
 ```
 
 ## Setup User

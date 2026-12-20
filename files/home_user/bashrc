@@ -166,7 +166,7 @@ findp() {
   find . -type "$1" -exec chmod "$2" {} \;
 }
 # Find all files or directories and chown with parameters. 
-# Example: findo f slipsky:slipsky
+# Example: findo f user:group
 findo() {
   find . -type "$1" -exec chown "$2" {} \;
 }
