@@ -8,6 +8,14 @@ exec > >(tee $HOME/Scripts/i3_setup.log) 2>&1
 CURUSER="$USER"
 UHOME="$HOME"
 
+# With --auto (used by arch_install.sh) nothing is asked.
+AUTO="no"
+CONFIRM=()
+if [[ "${1:-}" == "--auto" ]]; then
+    AUTO="yes"
+    CONFIRM=(--noconfirm)
+fi
+
 cat <<EOF
 
 ###########################################################################
@@ -42,12 +50,16 @@ init() {
 # https://www.sublimetext.com/docs/linux_repositories.html
 setup_subl() {
     echo "[+] Setting up Sublime Text for $CURUSER."
+    if grep -q '^\[sublime-text\]' /etc/pacman.conf; then
+        echo "[-] Sublime Text repository is already set up."
+        return
+    fi
     curl -O https://download.sublimetext.com/sublimehq-pub.gpg && sudo pacman-key --add sublimehq-pub.gpg && sudo pacman-key --lsign-key 8A8F901A && rm sublimehq-pub.gpg
     echo -e "\n[sublime-text]\nServer = https://download.sublimetext.com/arch/stable/x86_64" | sudo tee -a /etc/pacman.conf
 }
 
 # Check and install packages.
-pacman() {
+install_packages() {
     echo
     echo "[+] Checking and installing packages for $CURUSER."
     local packages=(
@@ -68,7 +80,6 @@ pacman() {
         "rssguard" \
         "i3blocks" \
         "pamixer" \
-        "rssguard" \
         "chromium" \
         "thunderbird" \
         "galculator" \
@@ -87,34 +98,23 @@ pacman() {
         "zsh-syntax-highlighting" \
         "zsh-history-substring-search" \
         "xorg-xdpyinfo" \
+        "python-psutil" \
         "python-netifaces" \
         "gnome-system-monitor" \
         "awesome-terminal-fonts" \
         "firefox-developer-edition"
     )
-    # Array to hold packages that are not installed
-    local -a to_install=()
-    
-    # Check which packages might exist.
-    for pkg in "${packages[@]}"; do
-        if ! command -v "$pkg" &> /dev/null; then
-            to_install+=("$pkg")
-        fi
-    done
-    
-    # Install only the missing packages.
-    # sudo pacman -Sy && sudo pacman -S --noconfirm "${to_install[@]}" || true
-    if [ ${#to_install[@]} -gt 0 ]; then
-        sudo pacman -Sy && sudo pacman -S "${to_install[@]}" || true
-    else
-        echo "[-] All required packages are installed."
+    # Stop here if this fails, because everything after it needs these packages.
+    if ! sudo pacman -Syu --needed "${CONFIRM[@]}" "${packages[@]}"; then
+        echo "[-] Package installation failed. Fix the error above and run this again."
+        exit 1
     fi
 }
 
 # Createp i3, other configs and directories.
 i3_config() {
     echo "[+] Setting up i3 and some other configs for $CURUSER."
-    #mkdir -p "/home/$CURUSER/.config/i3"
+    mkdir -p "$UHOME/.config/i3"
 
     # Create a backups of the default files.
     mv "$UHOME/.config/i3/config" "$UHOME/.config/i3/config_BACKUP"
@@ -158,8 +158,8 @@ i3_config() {
 install_fonts() {
     echo
     echo -e "[+] Downloading and installing Powerline fonts, Nerd-fonts for $CURUSER."
-    cd "$UHOME/Downloads"
     mkdir -p "$UHOME/Downloads/extra_fonts"
+    cd "$UHOME/Downloads" || exit 1
     mkdir -p "$UHOME/.local/share/fonts"
     local URL1="https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/FiraCode.zip"
     local URL2="https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/Monoid.zip"
@@ -287,7 +287,7 @@ install_yay() {
    
     if [ -d "yay" ]; then
         cd yay
-        makepkg -si
+        makepkg -si "${CONFIRM[@]}"
     else
         echo "Could not install yay."
     fi
@@ -315,9 +315,12 @@ set_gtk_theme() {
 
 install_betterlock() {
     # yay -S i3lock-color - it's installed as dependency.
-    yay -S betterlockscreen
+    yay -S "${CONFIRM[@]}" betterlockscreen
 
-    betterlockscreen -u /usr/share/backgrounds/arch_ascii_1920x1080.jpg
+    # This needs a running desktop. Without one, the i3 config does it at login.
+    if [[ -n "${DISPLAY:-}" ]]; then
+        betterlockscreen -u /usr/share/backgrounds/arch_ascii_1920x1080.jpg
+    fi
 }
 
 install_xautolock() {
@@ -327,7 +330,7 @@ install_xautolock() {
     fi
     if [ -d "xautolock" ]; then
         cd xautolock
-        makepkg -si
+        makepkg -si "${CONFIRM[@]}"
     else   
         echo "Could not install xautolock."
     fi
@@ -352,16 +355,12 @@ install_go() {
 }
 
 start_fish() {
-    chsh -s /usr/bin/fish
-}
-
-nvidia() {
-    pacman -S nvidia nvidia-utils nvidia-settings
+    sudo chsh -s /usr/bin/fish "$CURUSER"
 }
 
 # Moved to arch_install.sh
 open_vm_tools() {
-    sudo pacman -Ss open-vm-tools
+    sudo pacman -S --needed --noconfirm open-vm-tools
     sudo systemctl enable vmtoolsd.service
     sudo systemctl enable vmware-vmblock-fuse.service
 }
@@ -373,7 +372,8 @@ final_text() {
     echo "Press Mod+Shift+r and if everything ran without any issues, the i3 config will"
     echo "reload and everything will be mostly working. Mod is the Windows key."
     echo 
-    echo "Open nitrogen and add /usr/share/backgrounds to set the background."
+    echo "To change the background, run: feh --bg-fill /path/to/image.jpg"
+    echo "It will be restored at login. There are images in /usr/share/backgrounds."
     echo "Next time you reboot, conky should be loading on the desktop."
     echo "If you installed in a VM, you might see some flickering that still needs"
     echo "to be fixed... The display size is set to 1920x1080 in the i3 config."
@@ -387,7 +387,7 @@ final_text() {
 run_everything() {
     init
     setup_subl
-    pacman
+    install_packages
     i3_config
     install_fonts
     install_ohmytmux
@@ -410,7 +410,7 @@ run_everything() {
 run_everything_vmware() {
     init
     setup_subl
-    pacman
+    install_packages
     i3_config
     install_fonts
     install_ohmytmux
@@ -428,6 +428,27 @@ run_everything_vmware() {
     start_fish
     open_vm_tools
 }
+
+# Most steps above carry on after an error, so check the results.
+check_setup() {
+    local missing=()
+    local cmd
+    for cmd in yay betterlockscreen xautolock bumblebee-status fish subl conky feh; do
+        command -v "$cmd" > /dev/null || missing+=("$cmd")
+    done
+    [[ -f "$UHOME/.config/i3/config" ]] || missing+=("i3 config")
+    [[ -f /usr/share/backgrounds/arch_ascii_1920x1080.jpg ]] || missing+=("background image")
+    if [[ ${#missing[@]} -gt 0 ]]; then
+        echo "[-] Missing after setup: ${missing[*]}"
+        return 1
+    fi
+}
+
+if [[ "$AUTO" == "yes" ]]; then
+    run_everything
+    check_setup
+    exit
+fi
 
 while true; do
     read -n1 -p "Enter option [1] or press q to exit: " choice

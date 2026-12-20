@@ -19,7 +19,7 @@
 #exec --no-startup-id xrandr --output Virtual-1 --mode 1600x900
 exec --no-startup-id xrandr --output Virtual-1 --mode 1920x1080
 
-# Using nitrogen for this, but leaving these here in case. Next line works for 2 displays.
+# Using feh for this at the end of the file, but leaving these here in case. Next line works for 2 displays.
 #exec_always --no-startup-id feh --bg-scale '/usr/share/backgrounds/wallpapers-2018/matrix-manjaro.jpg' '/usr/share/backgrounds/manjaro-wallpapers-18.0/manjaro-kat.jpg'
 #exec_always --no-startup-id ./setbg.sh
 #exec_always --no-startup-id i3fehbg
@@ -605,7 +605,10 @@ mode "$mode_gaps_outer" {
 # exec --no-startup-id compton -b &
 #exec --no-startup-id xautolock -time 30 -locker betterlockscreen --lock blur
 exec --no-startup-id xautolock -time 30 -locker "betterlockscreen -l dim"
-exec --no-startup-id nitrogen --restore; sleep 1; picom -b &
+# feh saves the last background that was set with it in ~/.fehbg
+exec --no-startup-id ~/.fehbg || feh --bg-fill /usr/share/backgrounds/arch_ascii_1920x1080.jpg; sleep 1; picom -b &
+# Create the lock screen images on first login.
+exec --no-startup-id [ -d ~/.cache/betterlockscreen/current ] || betterlockscreen -u /usr/share/backgrounds/arch_ascii_1920x1080.jpg
 exec --no-startup-id start_conky_maia
 exec --no-startup-id guake
 exec --no-startup-id flameshot
